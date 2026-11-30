@@ -1,0 +1,32 @@
+#faceLockOverlay {
+  position: fixed;
+  inset: 0;
+  background: #111;
+  z-index: 999999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-family: sans-serif;
+}
+
+#faceLockOverlay h2 {
+  margin: 0 0 16px;
+}
+
+#faceLockOverlay video {
+  width: 480px;
+  max-width: 90vw;
+  border-radius: 12px;
+  transform: scaleX(-1);
+}
+
+#faceLockStatus {
+  margin-top: 16px;
+  font-size: 18px;
+}
+
+#faceLockOverlay.hidden {
+  display: none;
+}
