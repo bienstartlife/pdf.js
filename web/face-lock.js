@@ -29,7 +29,7 @@
   `;
   document.body.appendChild(overlay);
 
-  // ===== Interfaz: panel flotante (queda debajo del overlay mientras está bloqueado) =====
+  // ===== Interfaz: panel flotante =====
   const panel = document.createElement("div");
   panel.style.cssText =
     "position:fixed;left:12px;bottom:12px;z-index:1000;display:flex;gap:8px;" +
@@ -57,6 +57,7 @@
   let users = []; // [{ name, descriptor: Float32Array }]
   let matchedUser = null;
   let timer = null;
+  let pendingOpens = []; // aperturas de PDF esperando verificación
 
   // ===== Almacenamiento =====
   function loadUsers() {
@@ -67,10 +68,11 @@
         descriptor: new Float32Array(u.descriptor),
       }));
     }
-    // Migrar el registro de la versión anterior
     const old = localStorage.getItem(OLD_KEY);
     if (old) {
-      const list = [{ name: "Usuario 1", descriptor: new Float32Array(JSON.parse(old)) }];
+      const list = [
+        { name: "Usuario 1", descriptor: new Float32Array(JSON.parse(old)) },
+      ];
       saveUsers(list);
       localStorage.removeItem(OLD_KEY);
       return list;
@@ -131,6 +133,55 @@
     stopCamera();
     flUser.textContent = "Sesión: " + (matchedUser ? matchedUser.name : "-");
     overlay.classList.add("hidden");
+    // Liberar las aperturas de PDF que esperaban la verificación
+    const waiting = pendingOpens;
+    pendingOpens = [];
+    waiting.forEach((resolve) => resolve());
+  }
+
+  async function beginVerification() {
+    lock();
+    status.textContent = "Verificando rostro...";
+    await startCamera();
+    startRecognition();
+  }
+
+  // ===== Bloqueo de apertura de PDF =====
+  function requireVerification() {
+    return new Promise((resolve) => {
+      pendingOpens.push(resolve);
+      // Si el overlay ya está visible (carga inicial u otra verificación),
+      // se reutiliza; si no, se inicia una nueva.
+      if (overlay.classList.contains("hidden")) beginVerification();
+    });
+  }
+
+  function gateOpen(app) {
+    if (!app || app.__faceLockGated || typeof app.open !== "function") return;
+    const originalOpen = app.open.bind(app);
+    app.open = async function (args) {
+      await requireVerification();
+      return originalOpen(args);
+    };
+    app.__faceLockGated = true;
+  }
+
+  // pdf.js define window.PDFViewerApplication después de este script,
+  // así que se intercepta en el momento en que se asigne.
+  let appRef = window.PDFViewerApplication;
+  if (appRef) {
+    gateOpen(appRef);
+  } else {
+    Object.defineProperty(window, "PDFViewerApplication", {
+      configurable: true,
+      get() {
+        return appRef;
+      },
+      set(value) {
+        appRef = value;
+        gateOpen(value);
+      },
+    });
   }
 
   // ===== Métricas de liveness =====
@@ -144,7 +195,9 @@
   }
 
   function getEAR(lm) {
-    return (eyeAspectRatio(lm.getLeftEye()) + eyeAspectRatio(lm.getRightEye())) / 2;
+    return (
+      (eyeAspectRatio(lm.getLeftEye()) + eyeAspectRatio(lm.getRightEye())) / 2
+    );
   }
 
   function getMouthOpenRatio(lm) {
@@ -180,7 +233,8 @@
     {
       text: "Gira la cabeza a un lado",
       create() {
-        return (lm) => Math.abs(getHeadTurn(lm) - 0.5) > TURN_RATIO_DELTA * 0.5;
+        return (lm) =>
+          Math.abs(getHeadTurn(lm) - 0.5) > TURN_RATIO_DELTA * 0.5;
       },
     },
   ];
@@ -203,8 +257,10 @@
         status.textContent = `${challenge.text} (no se detecta rostro)`;
         return;
       }
-      // Debe seguir siendo la misma persona durante el reto
-      const d = faceapi.euclideanDistance(matchedUser.descriptor, result.descriptor);
+      const d = faceapi.euclideanDistance(
+        matchedUser.descriptor,
+        result.descriptor
+      );
       if (d >= THRESHOLD) {
         status.textContent = "El rostro cambió. Reiniciando verificación...";
         startRecognition();
@@ -235,7 +291,10 @@
       }
       const best = findBestMatch(result.descriptor);
       console.log(
-        "Mejor coincidencia:", best.user.name, "distancia:", best.distance.toFixed(3)
+        "Mejor coincidencia:",
+        best.user.name,
+        "distancia:",
+        best.distance.toFixed(3)
       );
       if (best.distance < THRESHOLD) {
         matchedUser = best.user;
@@ -294,7 +353,6 @@
       d.forEach((v, idx) => (avg[idx] += v / samples.length))
     );
 
-    // Evitar registrar el mismo rostro dos veces
     if (users.length) {
       const best = findBestMatch(avg);
       if (best.distance < THRESHOLD) {
@@ -314,8 +372,8 @@
   // ===== Eventos del overlay =====
   btnRegister.addEventListener("click", register);
   btnCancel.addEventListener("click", () => {
-    // Volver al visor (la sesión ya estaba autenticada)
-    unlock();
+    // Cancelar no desbloquea: vuelve a pedir verificación
+    beginVerification();
   });
 
   // ===== Eventos del panel =====
@@ -326,6 +384,7 @@
     if (!file) return;
     try {
       const buf = await file.arrayBuffer();
+      // open() está interceptado: pedirá verificación antes de abrir
       await window.PDFViewerApplication.open({
         data: new Uint8Array(buf),
         filename: file.name,
@@ -343,12 +402,7 @@
     showRegisterMode(true);
   });
 
-  document.getElementById("flLock").addEventListener("click", async () => {
-    lock();
-    status.textContent = "Verificando rostro...";
-    await startCamera();
-    startRecognition();
-  });
+  document.getElementById("flLock").addEventListener("click", beginVerification);
 
   document.getElementById("flClear").addEventListener("click", async () => {
     if (!confirm("¿Borrar todos los usuarios registrados?")) return;
