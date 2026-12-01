@@ -413,6 +413,54 @@
     showRegisterMode(false);
   });
 
+
+
+// ===== Endurecer el bloqueo =====
+const isLocked = () => !overlay.classList.contains("hidden");
+let wantFullscreen = false;
+
+// 1. Pide confirmación si intentan cerrar o recargar estando bloqueado
+//    (es solo un aviso, el usuario puede ignorarlo)
+window.addEventListener("beforeunload", (e) => {
+  if (isLocked()) {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+});
+
+// 2. Si cambian de pestaña o minimizan, se re-bloquea al instante
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && !isLocked()) beginVerification();
+});
+
+// 3. Pantalla completa (el navegador exige un clic para activarla)
+function enterFullscreen() {
+  wantFullscreen = true;
+  document.documentElement.requestFullscreen?.().catch(console.error);
+}
+
+// Si salen de pantalla completa (Esc), se re-bloquea
+document.addEventListener("fullscreenchange", () => {
+  if (wantFullscreen && !document.fullscreenElement && !isLocked()) {
+    beginVerification();
+  }
+});
+
+// Botón extra en el panel
+const btnFs = document.createElement("button");
+btnFs.textContent = "Pantalla completa";
+btnFs.addEventListener("click", enterFullscreen);
+panel.appendChild(btnFs);
+
+// Cualquier clic sobre el overlay también activa pantalla completa
+overlay.addEventListener("click", () => {
+  if (!document.fullscreenElement) enterFullscreen();
+});
+
+
+
+
+
   // ===== Inicio =====
   async function init() {
     try {
