@@ -67,5 +67,8 @@
     "core-js": false,
     "puppeteer": false,
     "unrs-resolver": false
+  },
+  "dependencies": {
+    "@vladmandic/face-api": "^1.7.15"
   }
 }
