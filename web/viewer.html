@@ -139,7 +139,7 @@ See https://github.com/adobe-type-tools/cmap-resources
   </head>
   
   <body tabindex="0">
-    <div id="outerContainer">
+    <div id="outerContainer">   
       <span id="viewer-alert" class="visuallyHidden" role="alert"></span>
 
       <div id="mainContainer">
@@ -1355,3 +1355,60 @@ See https://github.com/adobe-type-tools/cmap-resources
     <script src="face-lock.js"></script>
   </body>
 </html>
+
+<script src="../gesture-control/gesture-controller.js"></script>
+<script>
+  (function () {
+    function estaBloqueadoPorRostro() {
+      const overlay = document.getElementById("faceLockOverlay");
+      if (!overlay) return false;
+      const estilo = window.getComputedStyle(overlay);
+      return (
+        estilo.display !== "none" &&
+        estilo.visibility !== "hidden" &&
+        estilo.opacity !== "0"
+      );
+    }
+
+    function sincronizarGestosConBloqueo() {
+      const ctrl = window.gestureController;
+      if (!ctrl) return;
+
+      if (estaBloqueadoPorRostro()) {
+        if (typeof ctrl.stop === "function") ctrl.stop();
+        else if (typeof ctrl.pause === "function") ctrl.pause();
+      } else {
+        if (typeof ctrl.start === "function") ctrl.start();
+        else if (typeof ctrl.resume === "function") ctrl.resume();
+      }
+    }
+
+    const observadorBloqueo = new MutationObserver(sincronizarGestosConBloqueo);
+    observadorBloqueo.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["style", "class"]
+    });
+
+    window.addEventListener("DOMContentLoaded", sincronizarGestosConBloqueo);
+
+    window.addEventListener("bienpdf:gesture", (event) => {
+      if (estaBloqueadoPorRostro()) return;
+
+      const action = event.detail?.action;
+      const app = window.PDFViewerApplication;
+      if (!action || !app) return;
+
+      if (action === "next" || action === "page_next" || action === "right") {
+        if (app.page < app.pagesCount) {
+          app.page += 1;
+        }
+      } else if (action === "prev" || action === "page_prev" || action === "left") {
+        if (app.page > 1) {
+          app.page -= 1;
+        }
+      }
+    });
+  })();
+</script>
