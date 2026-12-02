@@ -459,6 +459,153 @@ overlay.addEventListener("click", () => {
 
 
 
+// ===== Biblioteca de documentos (IndexedDB) =====
+const LIB_DB = "faceLockLibraryDB";
+const LIB_STORE = "docs";
+
+function libOpenDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(LIB_DB, 1);
+    req.onupgradeneeded = () =>
+      req.result.createObjectStore(LIB_STORE, { keyPath: "id", autoIncrement: true });
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function libTx(mode, fn) {
+  const db = await libOpenDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(LIB_STORE, mode);
+    const request = fn(tx.objectStore(LIB_STORE));
+    tx.oncomplete = () => resolve(request.result);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+const libList = () => libTx("readonly", (s) => s.getAll());
+const libAdd = (doc) => libTx("readwrite", (s) => s.add(doc));
+const libGet = (id) => libTx("readonly", (s) => s.get(id));
+const libDelete = (id) => libTx("readwrite", (s) => s.delete(id));
+
+// Interfaz de la biblioteca
+const libModal = document.createElement("div");
+libModal.id = "libModal";
+libModal.style.cssText =
+  "position:fixed;inset:0;z-index:2000;background:#000a;display:none;" +
+  "align-items:center;justify-content:center;font:14px sans-serif;";
+libModal.innerHTML = `
+  <div style="background:#fff;color:#111;border-radius:12px;padding:20px;
+              width:640px;max-width:92vw;max-height:80vh;overflow:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h2 style="margin:0;">Biblioteca de documentos</h2>
+      <button id="libClose">Cerrar</button>
+    </div>
+    <div style="margin:12px 0;">
+      <button id="libAddBtn">Agregar PDF a biblioteca</button>
+      <input id="libFile" type="file" accept="application/pdf" multiple style="display:none;" />
+      <span id="libMsg" style="margin-left:10px;color:#060;"></span>
+    </div>
+    <table id="libTable" style="width:100%;border-collapse:collapse;">
+      <thead>
+        <tr style="text-align:left;border-bottom:2px solid #ccc;">
+          <th>Nombre</th><th>Tamaño</th><th>Fecha</th><th></th>
+        </tr>
+      </thead>
+      <tbody id="libBody"></tbody>
+    </table>
+  </div>
+`;
+document.body.appendChild(libModal);
+
+const libBody = document.getElementById("libBody");
+const libMsg = document.getElementById("libMsg");
+const libFile = document.getElementById("libFile");
+
+async function renderLibrary() {
+  const docs = await libList();
+  libBody.innerHTML = "";
+  if (!docs.length) {
+    const tr = document.createElement("tr");
+    tr.innerHTML = '<td colspan="4" style="padding:12px;color:#666;">La biblioteca está vacía.</td>';
+    libBody.appendChild(tr);
+    return;
+  }
+  docs.forEach((doc) => {
+    const tr = document.createElement("tr");
+    tr.style.borderBottom = "1px solid #eee";
+
+    const tdName = document.createElement("td");
+    tdName.style.padding = "8px 4px";
+    tdName.textContent = doc.name;
+
+    const tdSize = document.createElement("td");
+    tdSize.textContent = (doc.size / 1024).toFixed(0) + " KB";
+
+    const tdDate = document.createElement("td");
+    tdDate.textContent = new Date(doc.date).toLocaleString();
+
+    const tdAct = document.createElement("td");
+    tdAct.style.textAlign = "right";
+
+    const btnOpen = document.createElement("button");
+    btnOpen.textContent = "Abrir";
+    btnOpen.addEventListener("click", async () => {
+      const saved = await libGet(doc.id);
+      const buf = await saved.blob.arrayBuffer();
+      libModal.style.display = "none";
+      // open() está interceptado: pide verificación facial antes de abrir
+      await window.PDFViewerApplication.open({
+        data: new Uint8Array(buf),
+        filename: saved.name,
+      });
+    });
+
+    const btnDel = document.createElement("button");
+    btnDel.textContent = "Eliminar";
+    btnDel.style.marginLeft = "6px";
+    btnDel.addEventListener("click", async () => {
+      if (!confirm(`¿Eliminar "${doc.name}" de la biblioteca?`)) return;
+      await libDelete(doc.id);
+      renderLibrary();
+    });
+
+    tdAct.append(btnOpen, btnDel);
+    tr.append(tdName, tdSize, tdDate, tdAct);
+    libBody.appendChild(tr);
+  });
+}
+
+async function openLibrary() {
+  libMsg.textContent = "";
+  await renderLibrary();
+  libModal.style.display = "flex";
+}
+
+document.getElementById("libAddBtn").addEventListener("click", () => libFile.click());
+document.getElementById("libClose").addEventListener("click", () => {
+  libModal.style.display = "none";
+});
+
+libFile.addEventListener("change", async () => {
+  const files = Array.from(libFile.files);
+  for (const f of files) {
+    await libAdd({ name: f.name, size: f.size, date: Date.now(), blob: f });
+  }
+  libFile.value = "";
+  libMsg.textContent = `${files.length} documento(s) agregado(s).`;
+  renderLibrary();
+});
+
+// Botón en el panel flotante
+const btnLib = document.createElement("button");
+btnLib.textContent = "Biblioteca";
+btnLib.addEventListener("click", openLibrary);
+panel.appendChild(btnLib);
+
+
+
+
 
 
   // ===== Inicio =====
