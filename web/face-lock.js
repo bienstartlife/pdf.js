@@ -17,7 +17,7 @@
   const overlay = document.createElement("div");
   overlay.id = "faceLockOverlay";
   overlay.innerHTML = `
-    <h2 id="ApexPDF">Visor protegido</h2>
+    <h2 id="faceLockTitle">ApexPDF</h2>
     <video id="faceLockVideo" autoplay muted playsinline></video>
     <div id="faceLockStatus">Cargando modelos...</div>
     <input id="faceLockName" type="text" placeholder="Nombre de la persona"
@@ -278,7 +278,7 @@
   function startRecognition() {
     clearInterval(timer);
     matchedUser = null;
-    title.textContent = "ApexPDF";
+  title.textContent = "ApexPDF";                 // en startRecognition
     nameInput.style.display = "none";
     btnRegister.style.display = "none";
     btnCancel.style.display = "none";
@@ -314,7 +314,7 @@
   // ===== Registro =====
   function showRegisterMode(canCancel) {
     clearInterval(timer);
-    title.textContent = canCancel ? "Agregar persona" : "Registro de rostro";
+    title.textContent = canCancel ? "Agregar persona" : "Registro de rostro";   // este déjalo igual
     status.textContent = "Escribe el nombre, mira a la cámara y pulsa el botón.";
     nameInput.value = "";
     nameInput.style.display = "inline-block";
@@ -626,7 +626,7 @@ if (titleEl) {
 // Logo y nombre en la barra
 const brand = document.createElement("div");
 brand.id = "apexBrand";
-brand.innerHTML = `<img id="apexLogo" src="apexpdf-logo.svg" alt="" />${APP_NAME}`;
+brand.innerHTML = `<img id="apexLogo" src="apexpdf-logo.png" alt="" />${APP_NAME}`;
 const tb = document.getElementById("toolbarViewerLeft");
 if (tb) tb.appendChild(brand);
 
