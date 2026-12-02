@@ -30,3 +30,25 @@
 #faceLockOverlay.hidden {
   display: none;
 }
+
+
+
+:root {
+  --apex-color: #4f46e5;
+}
+
+#toolbarContainer {
+  background-color: var(--apex-color) !important;
+}
+
+#apexLogo {
+  height: 28px;
+  margin: 0 8px 0 10px;
+}
+
+#apexBrand {
+  color: #fff;
+  font: bold 16px sans-serif;
+  display: inline-flex;
+  align-items: center;
+}

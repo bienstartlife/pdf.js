@@ -17,7 +17,7 @@
   const overlay = document.createElement("div");
   overlay.id = "faceLockOverlay";
   overlay.innerHTML = `
-    <h2 id="faceLockTitle">Visor protegido</h2>
+    <h2 id="ApexPDF">Visor protegido</h2>
     <video id="faceLockVideo" autoplay muted playsinline></video>
     <div id="faceLockStatus">Cargando modelos...</div>
     <input id="faceLockName" type="text" placeholder="Nombre de la persona"
@@ -278,7 +278,7 @@
   function startRecognition() {
     clearInterval(timer);
     matchedUser = null;
-    title.textContent = "Visor protegido";
+    title.textContent = "ApexPDF";
     nameInput.style.display = "none";
     btnRegister.style.display = "none";
     btnCancel.style.display = "none";
@@ -602,6 +602,59 @@ const btnLib = document.createElement("button");
 btnLib.textContent = "Biblioteca";
 btnLib.addEventListener("click", openLibrary);
 panel.appendChild(btnLib);
+
+
+
+
+
+
+// ===== Identidad visual ApexPDF =====
+const APP_NAME = "ApexPDF";
+
+// pdf.js cambia el título al nombre del PDF abierto; se mantiene la marca
+function applyTitle() {
+  const t = document.title;
+  if (t === APP_NAME || t.endsWith(" - " + APP_NAME)) return;
+  document.title = t ? `${t} - ${APP_NAME}` : APP_NAME;
+}
+applyTitle();
+const titleEl = document.querySelector("title");
+if (titleEl) {
+  new MutationObserver(applyTitle).observe(titleEl, { childList: true });
+}
+
+// Logo y nombre en la barra
+const brand = document.createElement("div");
+brand.id = "apexBrand";
+brand.innerHTML = `<img id="apexLogo" src="apexpdf-logo.svg" alt="" />${APP_NAME}`;
+const tb = document.getElementById("toolbarViewerLeft");
+if (tb) tb.appendChild(brand);
+
+// Ventana "Acerca de"
+const about = document.createElement("div");
+about.style.cssText =
+  "position:fixed;inset:0;z-index:2000;background:#000a;display:none;" +
+  "align-items:center;justify-content:center;font:14px sans-serif;";
+about.innerHTML = `
+  <div style="background:#fff;color:#111;border-radius:12px;padding:24px;width:460px;max-width:92vw;">
+    <h2 style="margin:0 0 8px;">${APP_NAME}</h2>
+    <p>Visor de PDF con verificación facial, desarrollado como proyecto académico.</p>
+    <p>Está basado en <b>PDF.js</b>, proyecto de <b>Mozilla</b>, distribuido bajo la
+       licencia <b>Apache 2.0</b>. Se reconoce y respeta la autoría original.</p>
+    <p><a href="https://github.com/mozilla/pdf.js" target="_blank" rel="noopener">github.com/mozilla/pdf.js</a></p>
+    <button id="aboutClose">Cerrar</button>
+  </div>`;
+document.body.appendChild(about);
+document.getElementById("aboutClose").addEventListener("click", () => {
+  about.style.display = "none";
+});
+
+const btnAbout = document.createElement("button");
+btnAbout.textContent = "Acerca de";
+btnAbout.addEventListener("click", () => (about.style.display = "flex"));
+panel.appendChild(btnAbout);
+
+
 
 
 
