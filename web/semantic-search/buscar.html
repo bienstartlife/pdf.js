@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Buscar por significado</title>
+  <style>
+    body { font-family: sans-serif; max-width: 800px; margin: 20px auto; padding: 0 16px; }
+    input { width: 70%; padding: 8px; font-size: 16px; }
+    button { padding: 8px 14px; font-size: 16px; }
+    .resultado { border: 1px solid #ccc; border-radius: 6px; padding: 10px; margin-top: 10px; }
+    .puntaje { font-weight: bold; color: #1B7482; }
+  </style>
+</head>
+<body>
+  <h1>Buscar por significado</h1>
+  <p id="estado">Preparando...</p>
+
+  <input id="consulta" type="text" placeholder="Escribe una idea, no palabras exactas" disabled>
+  <button id="buscar" disabled>Buscar</button>
+
+  <div id="resultados"></div>
+
+  <script type="module">
+    import { pipeline } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
+
+    const estado = document.getElementById("estado");
+    const caja = document.getElementById("consulta");
+    const boton = document.getElementById("buscar");
+    const resultados = document.getElementById("resultados");
+
+    // ---------- Leer todo lo guardado en IndexedDB ----------
+    function abrirBD() {
+      return new Promise(function (resolver, rechazar) {
+        const pedido = indexedDB.open("bienpdf-semantic", 1);
+        pedido.onupgradeneeded = function () {
+          pedido.result.createObjectStore("indices", { keyPath: "clave" });
+        };
+        pedido.onsuccess = function () { resolver(pedido.result); };
+        pedido.onerror = function () { rechazar(pedido.error); };
+      });
+    }
+
+    function leerTodo(bd) {
+      return new Promise(function (resolver, rechazar) {
+        const pedido = bd.transaction("indices").objectStore("indices").getAll();
+        pedido.onsuccess = function () { resolver(pedido.result); };
+        pedido.onerror = function () { rechazar(pedido.error); };
+      });
+    }
+
+    // ---------- Similitud: como los vectores estan normalizados, es multiplicar y sumar ----------
+    function similitud(a, b) {
+      let suma = 0;
+      for (let i = 0; i < a.length; i++) suma += a[i] * b[i];
+      return suma;
+    }
+
+    try {
+      estado.textContent = "Leyendo el indice guardado...";
+      const bd = await abrirBD();
+      const registros = await leerTodo(bd);
+
+      if (registros.length === 0) {
+        estado.textContent = "No hay nada guardado. Abre primero guardar.html y vuelve aqui.";
+      } else {
+        const registro = registros[0];
+
+        estado.textContent = "Cargando el modelo...";
+        const extractor = await pipeline(
+          "feature-extraction",
+          "Xenova/paraphrase-multilingual-MiniLM-L12-v2"
+        );
+
+        estado.textContent = "Listo. Buscando en: " + registro.nombre +
+          " (" + registro.trozos.length + " trozos)";
+        caja.disabled = false;
+        boton.disabled = false;
+        caja.focus();
+
+        async function buscar() {
+          const pregunta = caja.value.trim();
+          if (!pregunta) return;
+
+          // 1. Convertir la pregunta en vector
+          const salida = await extractor([pregunta], { pooling: "mean", normalize: true });
+          const vectorPregunta = salida.tolist()[0];
+
+          // 2. Comparar con cada trozo
+          const lista = registro.trozos.map(function (trozo, i) {
+            return {
+              pagina: trozo.pagina,
+              texto: trozo.texto,
+              puntaje: similitud(vectorPregunta, registro.vectores[i])
+            };
+          });
+
+          // 3. Ordenar del mas parecido al menos parecido
+          lista.sort(function (a, b) { return b.puntaje - a.puntaje; });
+
+          // 4. Mostrar
+          resultados.textContent = "";
+          for (const item of lista) {
+            const caja2 = document.createElement("div");
+            caja2.className = "resultado";
+
+            const encabezado = document.createElement("div");
+            encabezado.className = "puntaje";
+            encabezado.textContent = "Pagina " + item.pagina + " - parecido: " + item.puntaje.toFixed(3);
+
+            const cuerpo = document.createElement("div");
+            cuerpo.textContent = item.texto.length > 220
+              ? item.texto.slice(0, 220) + "..."
+              : item.texto;
+
+            caja2.appendChild(encabezado);
+            caja2.appendChild(cuerpo);
+            resultados.appendChild(caja2);
+          }
+        }
+
+        boton.onclick = buscar;
+        caja.onkeydown = function (e) { if (e.key === "Enter") buscar(); };
+      }
+    } catch (error) {
+      estado.textContent = "Error: " + error.message;
+    }
+  </script>
+</body>
+</html>
