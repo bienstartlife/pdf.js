@@ -4,42 +4,53 @@ const ctx = canvasEl.getContext("2d");
 const toggleBtn = document.getElementById("toggleCameraBtn");
 const cameraStateEl = document.getElementById("cameraState");
 const logEl = document.getElementById("gestureLog");
+const debugEl = document.getElementById("debugLine");
+const zoomEl = document.getElementById("zoomLevel");
+const swipeSensEl = document.getElementById("swipeSens");
+const zoomSensEl = document.getElementById("zoomSens");
+const swipeSensVal = document.getElementById("swipeSensVal");
+const zoomSensVal = document.getElementById("zoomSensVal");
 
-const COOLDOWN_MS = 1200;
-let lastGestureTime = 0;
-let cameraInstance = null;
+const ZOOM_MIN = 0.5;
+const ZOOM_MAX = 4.0;
+const ZOOM_STEP = 0.04;
+let zoomLevel = 1;
+
+const LABELS = {
+  next: "Desplazamiento a la derecha -> Página siguiente",
+  prev: "Desplazamiento a la izquierda -> Página anterior",
+  zoomIn: "Mano abierta -> Zoom +",
+  zoomOut: "Mano acercada -> Zoom -"
+};
+
 let isCameraRunning = false;
+const engine = window.HandGestureEngine.create({});
 
-function countExtendedFingers(landmarks) {
-  // Puntas: índice (8), medio (12), anular (16), meñique (20)
-  // Articulaciones PIP: índice (6), medio (10), anular (14), meñique (18)
-  const indexUp = landmarks[8].y < landmarks[6].y;
-  const middleUp = landmarks[12].y < landmarks[10].y;
-  const ringUp = landmarks[16].y < landmarks[14].y;
-  const pinkyUp = landmarks[20].y < landmarks[18].y;
-
-  return {
-    indexUp,
-    middleUp,
-    ringUp,
-    pinkyUp,
-    total: [indexUp, middleUp, ringUp, pinkyUp].filter(Boolean).length
-  };
+function updateZoomLabel() {
+  zoomEl.textContent = "Zoom simulado: " + Math.round(zoomLevel * 100) + "%";
 }
 
-function triggerGestureAction(action, message) {
-  const now = Date.now();
-  if (now - lastGestureTime < COOLDOWN_MS) return;
+function handleGesture(ev) {
+  logEl.textContent = "Gesto detectado: " + LABELS[ev.action];
 
-  lastGestureTime = now;
-  logEl.textContent = message;
+  if (ev.action === "zoomIn" || ev.action === "zoomOut") {
+    const steps = ev.action === "zoomIn" ? (ev.amount || 1) : -(ev.amount || 1);
+    zoomLevel = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoomLevel * Math.pow(1 + ZOOM_STEP, steps)));
+    updateZoomLabel();
+  }
 
-  window.dispatchEvent(
-    new CustomEvent("bienpdf:gesture", {
-      detail: { action }
-    })
-  );
+  window.dispatchEvent(new CustomEvent("bienpdf:gesture", { detail: ev }));
 }
+
+swipeSensEl.addEventListener("input", () => {
+  engine.config.swipeSensitivity = parseFloat(swipeSensEl.value);
+  swipeSensVal.textContent = swipeSensEl.value;
+});
+zoomSensEl.addEventListener("input", () => {
+  engine.config.zoomSensitivity = parseFloat(zoomSensEl.value);
+  zoomSensVal.textContent = zoomSensEl.value;
+});
+updateZoomLabel();
 
 const hands = new Hands({
   locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
@@ -59,9 +70,12 @@ hands.onResults((results) => {
   ctx.save();
   ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
 
-  if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
-    const landmarks = results.multiHandLandmarks[0];
+  const landmarks =
+    results.multiHandLandmarks && results.multiHandLandmarks.length > 0
+      ? results.multiHandLandmarks[0]
+      : null;
 
+  if (landmarks) {
     if (window.drawConnectors && window.HAND_CONNECTIONS) {
       window.drawConnectors(ctx, landmarks, window.HAND_CONNECTIONS, {
         color: "#38bdf8",
@@ -75,14 +89,21 @@ hands.onResults((results) => {
         radius: 3
       });
     }
+  }
 
-    const fingers = countExtendedFingers(landmarks);
+  const asp = canvasEl.width / canvasEl.height;
+  engine.process(landmarks, performance.now(), asp).forEach(handleGesture);
 
-    if (fingers.indexUp && !fingers.middleUp && !fingers.ringUp && !fingers.pinkyUp) {
-      triggerGestureAction("next", "Gesto detectado: 1 dedo (índice) -> Página siguiente");
-    } else if (fingers.indexUp && fingers.middleUp && !fingers.ringUp && !fingers.pinkyUp) {
-      triggerGestureAction("prev", "Gesto detectado: 2 dedos (índice + medio) -> Página anterior");
-    }
+  const d = engine.getDebug();
+  if (landmarks && d && d.fingers !== undefined) {
+    debugEl.textContent =
+      "dedos " + d.fingers +
+      " | apertura " + d.spread.toFixed(2) +
+      " | cercanía " + d.ratio.toFixed(2) +
+      " | movimiento " + d.motion.toFixed(2) +
+      " | modo " + d.mode;
+  } else if (!landmarks) {
+    debugEl.textContent = "Sin mano detectada";
   }
 
   ctx.restore();
@@ -102,6 +123,7 @@ async function startCamera() {
     videoEl.srcObject = stream;
     await videoEl.play();
 
+    engine.reset();
     isCameraRunning = true;
     toggleBtn.textContent = "Detener cámara";
     cameraStateEl.textContent = "Cámara activa";
@@ -123,6 +145,7 @@ async function startCamera() {
 
 function stopCamera() {
   isCameraRunning = false;
+  engine.reset();
   if (videoEl.srcObject) {
     videoEl.srcObject.getTracks().forEach((track) => track.stop());
     videoEl.srcObject = null;

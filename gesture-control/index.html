@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BienPDF Reader — Control por Gestos</title>
+  <title>ApexPDF — Control por Gestos</title>
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -60,13 +60,23 @@
       border: 1px solid #2b3142;
       font-size: 14px;
     }
+    .sliders {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px 12px;
+      align-items: center;
+      margin-top: 10px;
+    }
+    .sliders input[type="range"] {
+      width: 100%;
+    }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
 </head>
 <body>
-  <h2>Control por Gestos — BienPDF Reader</h2>
+  <h2>Control por Gestos — ApexPDF</h2>
 
   <div class="controls">
     <button id="toggleCameraBtn" type="button">Activar cámara</button>
@@ -79,10 +89,26 @@
   </div>
 
   <div class="status-box">
-    <div><strong>Instrucción:</strong> 1 dedo (índice) = Siguiente página | 2 dedos (índice + medio) = Página anterior</div>
+    <div><strong>Instrucciones (mano completa):</strong></div>
+    <div>Mano abierta hacia la derecha = Siguiente | hacia la izquierda = Anterior</div>
+    <div>Mano abierta con dedos separados y quieta = Zoom + | Acercar la mano a la cámara = Zoom -</div>
     <div id="gestureLog" style="margin-top: 6px; color: #93c5fd;">Esperando gesto...</div>
+    <div id="zoomLevel" style="margin-top: 4px;">Zoom simulado: 100%</div>
+    <div id="debugLine" style="margin-top: 4px; font-size: 12px; color: #9ca3af;">Sin mano detectada</div>
+
+    <div class="sliders">
+      <label for="swipeSens">Sensibilidad de desplazamiento</label>
+      <span id="swipeSensVal">1.0</span>
+      <input id="swipeSens" type="range" min="0.5" max="2" step="0.1" value="1" />
+      <span></span>
+      <label for="zoomSens">Sensibilidad de zoom</label>
+      <span id="zoomSensVal">1.0</span>
+      <input id="zoomSens" type="range" min="0.5" max="2" step="0.1" value="1" />
+      <span></span>
+    </div>
   </div>
 
+  <script src="./gesture-engine.js"></script>
   <script src="./gesture-controller.js"></script>
 </body>
 </html>
