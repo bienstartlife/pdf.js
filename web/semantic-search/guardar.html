@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Guardar el índice</title>
+</head>
+<body>
+  <h1>Guardar el índice en IndexedDB</h1>
+  <p id="estado">Preparando...</p>
+  <pre id="resultado" style="white-space: pre-wrap;"></pre>
+  <button id="borrar">Borrar lo guardado y repetir</button>
+
+  <script type="module">
+    import * as pdfjsLib from "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs";
+    import { pipeline } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
+
+    const estado = document.getElementById("estado");
+    const resultado = document.getElementById("resultado");
+
+    // ---------- Funciones de la base de datos ----------
+    function abrirBD() {
+      return new Promise(function (resolver, rechazar) {
+        const pedido = indexedDB.open("bienpdf-semantic", 1);
+        pedido.onupgradeneeded = function () {
+          pedido.result.createObjectStore("indices", { keyPath: "clave" });
+        };
+        pedido.onsuccess = function () { resolver(pedido.result); };
+        pedido.onerror = function () { rechazar(pedido.error); };
+      });
+    }
+
+    function leer(bd, clave) {
+      return new Promise(function (resolver, rechazar) {
+        const pedido = bd.transaction("indices").objectStore("indices").get(clave);
+        pedido.onsuccess = function () { resolver(pedido.result); };
+        pedido.onerror = function () { rechazar(pedido.error); };
+      });
+    }
+
+    function guardar(bd, registro) {
+      return new Promise(function (resolver, rechazar) {
+        const tx = bd.transaction("indices", "readwrite");
+        tx.objectStore("indices").put(registro);
+        tx.oncomplete = function () { resolver(); };
+        tx.onerror = function () { rechazar(tx.error); };
+      });
+    }
+
+    function borrar(bd, clave) {
+      return new Promise(function (resolver, rechazar) {
+        const tx = bd.transaction("indices", "readwrite");
+        tx.objectStore("indices").delete(clave);
+        tx.oncomplete = function () { resolver(); };
+        tx.onerror = function () { rechazar(tx.error); };
+      });
+    }
+
+    // ---------- Cortar texto en trozos ----------
+    function cortar(texto, max) {
+      const palabras = texto.split(/\s+/);
+      const trozos = [];
+      let actual = "";
+      for (const palabra of palabras) {
+        if (actual && (actual + " " + palabra).length > max) {
+          trozos.push(actual);
+          actual = palabra;
+        } else {
+          actual = actual ? actual + " " + palabra : palabra;
+        }
+      }
+      if (actual) trozos.push(actual);
+      return trozos;
+    }
+
+    // ---------- Programa principal ----------
+    try {
+      const pdf = await pdfjsLib.getDocument("prueba.pdf").promise;
+      const clave = pdf.fingerprints[0];   // identificador unico del documento
+      const bd = await abrirBD();
+
+      document.getElementById("borrar").onclick = async function () {
+        await borrar(bd, clave);
+        location.reload();
+      };
+
+      const inicio = performance.now();
+      estado.textContent = "Buscando en la base de datos...";
+      let registro = await leer(bd, clave);
+      let origen;
+
+      if (registro) {
+        origen = "LEIDO desde IndexedDB (no hizo falta el modelo)";
+      } else {
+        estado.textContent = "No estaba guardado. Leyendo el PDF...";
+        const trozos = [];
+        for (let n = 1; n <= pdf.numPages; n++) {
+          const pagina = await pdf.getPage(n);
+          const contenido = await pagina.getTextContent();
+          const texto = contenido.items.map(function (item) { return item.str; }).join(" ");
+          for (const trozo of cortar(texto, 500)) {
+            trozos.push({ pagina: n, texto: trozo });
+          }
+        }
+
+        estado.textContent = "Cargando el modelo...";
+        const extractor = await pipeline(
+          "feature-extraction",
+          "Xenova/paraphrase-multilingual-MiniLM-L12-v2"
+        );
+
+        const vectores = [];
+        for (let i = 0; i < trozos.length; i += 8) {
+          const lote = trozos.slice(i, i + 8).map(function (t) { return t.texto; });
+          const salida = await extractor(lote, { pooling: "mean", normalize: true });
+          for (const v of salida.tolist()) vectores.push(v);
+          estado.textContent = "Indexando... " + Math.min(i + 8, trozos.length) + " de " + trozos.length;
+        }
+
+        registro = {
+          clave: clave,
+          nombre: "prueba.pdf",
+          fecha: new Date().toISOString(),
+          trozos: trozos,
+          vectores: vectores
+        };
+        await guardar(bd, registro);
+        origen = "CALCULADO ahora con el modelo y GUARDADO en IndexedDB";
+      }
+
+      const ms = Math.round(performance.now() - inicio);
+      estado.textContent = "Listo en " + ms + " milisegundos.";
+      resultado.textContent =
+        "Origen: " + origen + "\n" +
+        "Documento: " + registro.nombre + "\n" +
+        "Guardado el: " + registro.fecha + "\n" +
+        "Trozos: " + registro.trozos.length + "\n" +
+        "Vectores: " + registro.vectores.length + "\n" +
+        "Numeros por vector: " + registro.vectores[0].length;
+    } catch (error) {
+      estado.textContent = "Error: " + error.message;
+    }
+  </script>
+</body>
+</html>
