@@ -88,7 +88,7 @@ function similitud(a, b) {
 // ---------- Indexar el documento abierto ----------
 function obtenerIndice(app, progreso) {
   const pdf = app.pdfDocument;
-  const clave = pdf.fingerprints[0];
+  const clave = pdf.fingerprints[0] + "-v2";
   if (indices.has(clave)) return indices.get(clave);
 
   const promesa = (async function () {
@@ -113,7 +113,11 @@ function obtenerIndice(app, progreso) {
         .trim();
       if (!texto) continue;
 
-      const lista = cortar(texto, TAM_TROZO);
+      // Descarta trozos con texto ilegible (por ejemplo, letras raras de gráficos)
+      const lista = cortar(texto, TAM_TROZO).filter(function (t) {
+        const letras = (t.match(/[A-Za-zÁÉÍÓÚáéíóúÑñÜü]/g) || []).length;
+        return letras / t.length >= 0.6;
+      });
       for (let i = 0; i < lista.length; i += 8) {
         const lote = lista.slice(i, i + 8);
         const salida = await extractor(lote, { pooling: "mean", normalize: true });
