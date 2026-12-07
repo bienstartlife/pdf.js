@@ -149,11 +149,11 @@ function obtenerIndice(app, progreso) {
 function crearInterfaz() {
   const estilo = document.createElement("style");
   estilo.textContent = `
-    #ss-boton { position: fixed; right: 16px; bottom: 16px; z-index: 100000;
+    #ss-boton { position: fixed; left: 77vw; top: 70px; z-index: 100000;
       padding: 10px 14px; border: 0; border-radius: 20px; background: #1B7482;
       color: #fff; font: 14px sans-serif; cursor: pointer;
       box-shadow: 0 2px 8px rgba(0,0,0,.3); }
-    #ss-panel { position: fixed; right: 16px; bottom: 64px; z-index: 100000;
+    #ss-panel { position: fixed; right: 24px; top: 118px; z-index: 100000;
       width: 340px; max-height: 70vh; overflow-y: auto; padding: 12px;
       background: #fff; color: #222; font: 14px sans-serif; border-radius: 8px;
       box-shadow: 0 4px 16px rgba(0,0,0,.35); display: none; }
