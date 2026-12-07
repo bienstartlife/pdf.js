@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Prueba del modelo de embeddings</title>
+</head>
+<body>
+  <h1>Prueba del modelo</h1>
+  <p id="estado">Cargando el modelo (la primera vez tarda)...</p>
+  <pre id="resultado"></pre>
+
+  <script type="module">
+    import { pipeline } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
+
+    const extractor = await pipeline(
+      "feature-extraction",
+      "Xenova/paraphrase-multilingual-MiniLM-L12-v2"
+    );
+    document.getElementById("estado").textContent = "Modelo listo.";
+
+    const frases = [
+      "contratos de arrendamiento",
+      "el inquilino paga el canon mensual",
+      "receta de empanadas colombianas"
+    ];
+
+    const salida = await extractor(frases, { pooling: "mean", normalize: true });
+    const vectores = salida.tolist();
+
+    function similitud(a, b) {
+      let suma = 0;
+      for (let i = 0; i < a.length; i++) suma += a[i] * b[i];
+      return suma;
+    }
+
+    const s1 = similitud(vectores[0], vectores[1]);
+    const s2 = similitud(vectores[0], vectores[2]);
+
+    document.getElementById("resultado").textContent =
+      "Consulta: " + frases[0] + "\n\n" +
+      "Parecida (" + frases[1] + "): " + s1.toFixed(3) + "\n" +
+      "Distinta (" + frases[2] + "): " + s2.toFixed(3);
+  </script>
+</body>
+</html>

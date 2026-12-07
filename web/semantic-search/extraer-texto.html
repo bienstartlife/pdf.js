@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Extraer texto del PDF</title>
+</head>
+<body>
+  <h1>Texto de cada página</h1>
+  <p id="estado">Leyendo el PDF...</p>
+  <pre id="resultado" style="white-space: pre-wrap;"></pre>
+
+  <script type="module">
+    import * as pdfjsLib from "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs";
+
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs";
+
+    const estado = document.getElementById("estado");
+    const resultado = document.getElementById("resultado");
+
+    try {
+      const pdf = await pdfjsLib.getDocument("prueba.pdf").promise;
+      let salida = "";
+
+      for (let n = 1; n <= pdf.numPages; n++) {
+        const pagina = await pdf.getPage(n);
+        const contenido = await pagina.getTextContent();
+        const texto = contenido.items.map(function (item) { return item.str; }).join(" ");
+        salida += "--- Página " + n + " (" + texto.length + " caracteres) ---\n" + texto + "\n\n";
+      }
+
+      estado.textContent = "Listo: el PDF tiene " + pdf.numPages + " páginas.";
+      resultado.textContent = salida;
+    } catch (error) {
+      estado.textContent = "Error: " + error.message;
+    }
+  </script>
+</body>
+</html>
