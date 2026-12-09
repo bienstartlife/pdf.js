@@ -1,4 +1,4 @@
-// Búsqueda semántica para BienPDF Reader (basado en PDF.js, licencia Apache 2.0)
+// Búsqueda semántica para ApexPDF Reader (basado en PDF.js, licencia Apache 2.0)
 // Módulo independiente: no modifica el código original del visor.
 // Autor de este módulo: Jhon Jairo Sandoval Leon
 
