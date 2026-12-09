@@ -1,6 +1,6 @@
 # Registro de cambios (CHANGELOG)
 
-Cambios del módulo de **búsqueda semántica** de BienPDF Reader (fork de Mozilla PDF.js, licencia Apache 2.0).
+Cambios del módulo de **búsqueda semántica** de ApexPDF Reader (fork de Mozilla PDF.js, licencia Apache 2.0).
 Autor: Jhon Jairo Sandoval Leon. Rama: `feature/busqueda-semantica`.
 
 ## [0.1.0] - 2026-12-04
