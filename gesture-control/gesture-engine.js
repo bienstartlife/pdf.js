@@ -13,10 +13,10 @@
     minStableFrames: 6,        // frames con mano antes de reconocer algo
     handLostMs: 400,           // sin mano este tiempo => reinicia
 
-    // Mano completa
+    // Mano completa (se usa para el zoom)
     minFingersForHand: 3,      // dedos extendidos para contar como mano abierta
 
-    // Desplazamiento horizontal
+    // Desplazamiento horizontal con DOS DEDOS (indice + medio)
     swipeDistance: 0.20,       // fraccion del ancho del cuadro
     swipeWindowMs: 450,
     swipeMinSpeed: 0.45,       // ancho/seg
@@ -51,16 +51,23 @@
     const width = dist(lm[5], lm[17], asp); // ancho de la palma
 
     let fingers = 0;                        // dedos extendidos (sin pulgar)
+    const ext = [];                         // indice, medio, anular, menique
     [[8, 6], [12, 10], [16, 14], [20, 18]].forEach(([tip, pip]) => {
-      if (dist(lm[tip], lm[0], asp) > dist(lm[pip], lm[0], asp) * 1.1) fingers++;
+      const up = dist(lm[tip], lm[0], asp) > dist(lm[pip], lm[0], asp) * 1.1;
+      ext.push(up);
+      if (up) fingers++;
     });
 
+    // Gesto de dos dedos: indice y medio arriba, anular y menique cerrados
+    const twoFingers = ext[0] && ext[1] && !ext[2] && !ext[3];
+
     const spread = width > 0 ? dist(lm[8], lm[20], asp) / width : 0;
-    return { cx, cy, size, fingers, spread };
+    return { cx, cy, size, fingers, spread, twoFingers };
   }
 
   function create(userConfig) {
     const cfg = Object.assign({}, DEFAULTS, userConfig || {});
+
     let st = null;
     let dbg = {};
 
@@ -134,31 +141,32 @@
         }
       }
 
-      // ---------- 1) Desplazamiento horizontal (prioridad) ----------
+      // ---------- 1) Desplazamiento horizontal con DOS DEDOS (prioridad) ----------
+      // dos dedos a tu derecha => "next"; dos dedos a tu izquierda => "prev"
       const first = st.hist[0];
       const dt = (now - first.t) / 1000;
-      if (handOpen && dt >= 0.12 && st.mode !== "zoomOut" &&
+      if (f.twoFingers && dt >= 0.12 && st.mode !== "zoomOut" &&
           now - st.lastSwipe >= cfg.swipeCooldownMs) {
         const dx = s.x - first.x;
         const dy = s.y - first.y;
         const need = cfg.swipeDistance / cfg.swipeSensitivity;
         const minSpeed = cfg.swipeMinSpeed / cfg.swipeSensitivity;
-       if (
-  Math.abs(dx) >= need &&
-  (Math.abs(dx) / dt >= minSpeed * 0.65 || Math.abs(dx) >= need * 1.2) &&
-  Math.abs(dy) <= cfg.swipeMaxVerticalRatio * Math.abs(dx) &&
-  Math.abs(s.size / first.size - 1) <= Math.max(cfg.swipeMaxSizeDelta || 0.45, 0.45)
-) {
-  events.push({ action: dx > 0 ? "next" : "prev" });
-  st.lastSwipe = now;
-  st.hist = [{ t: now, x: s.x, y: s.y, size: s.size }];
-  st.mode = "idle";
-  st.spreadOpen = false;
-  st.openSince = 0;
-  st.approachSince = 0;
-    dbg = { fingers: f.fingers, spread: s.spread, ratio, dx };
-  return events;
-}
+        if (
+          Math.abs(dx) >= need &&
+          (Math.abs(dx) / dt >= minSpeed * 0.65 || Math.abs(dx) >= need * 1.2) &&
+          Math.abs(dy) <= cfg.swipeMaxVerticalRatio * Math.abs(dx) &&
+          Math.abs(s.size / first.size - 1) <= Math.max(cfg.swipeMaxSizeDelta || 0.45, 0.45)
+        ) {
+          events.push({ action: dx > 0 ? "next" : "prev" });
+          st.lastSwipe = now;
+          st.hist = [{ t: now, x: s.x, y: s.y, size: s.size }];
+          st.mode = "idle";
+          st.spreadOpen = false;
+          st.openSince = 0;
+          st.approachSince = 0;
+          dbg = { fingers: f.fingers, twoFingers: f.twoFingers, spread: s.spread, ratio, dx };
+          return events;
+        }
       }
 
       const locked = now - st.lastSwipe < cfg.zoomLockAfterSwipeMs;
@@ -221,7 +229,7 @@
         }
       }
 
-      dbg = { fingers: f.fingers, spread: s.spread, ratio, motion, mode: st.mode };
+      dbg = { fingers: f.fingers, twoFingers: f.twoFingers, spread: s.spread, ratio, motion, mode: st.mode };
       return events;
     }
 
