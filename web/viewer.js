@@ -11,8 +11,12 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
+ *
+ * MODIFIED by the ApexPDF Reader authors (2026): loads ./apexpdf/apexpdf.js.
  */
 
+// ApexPDF Reader (modification): bookmarks, reading progress and statistics.
+import "./apexpdf/apexpdf.js";
 import { ScrollMode, SpreadMode } from "./ui_utils.js";
 import { AppOptions } from "./app_options.js";
 import { LinkTarget } from "./pdf_link_service.js";

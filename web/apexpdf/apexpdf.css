@@ -1,0 +1,266 @@
+/* ApexPDF Reader - modified version of PDF.js.
+ * Original work: Copyright Mozilla Foundation and PDF.js contributors.
+ * Modifications: Copyright 2026 ApexPDF Reader authors.
+ * Licensed under the Apache License, Version 2.0.
+ * http://www.apache.org/licenses/LICENSE-2.0
+ */
+
+/* ---- Identity: colors (override the original design tokens) ---- */
+:root {
+  --apexpdf-accent: light-dark(#0f766e, #2dd4bf);
+  --apexpdf-accent-text: light-dark(#fff, #042f2e);
+  --apexpdf-surface: light-dark(#fff, #22302f);
+  --apexpdf-border: light-dark(#b7d8d3, #3b4f4d);
+  --apexpdf-muted: light-dark(#52605e, #b6c7c4);
+
+  --toolbar-bg-color: light-dark(#effaf8, #1b2a29);
+  --toolbar-border-color: light-dark(#9fd4cc, #0b1514);
+  --body-bg-color: light-dark(#d7e3e1, #20292a);
+}
+
+/* ---- Simplification: advanced tool hidden from the toolbar ---- */
+#editorSignatureButton {
+  display: none !important;
+}
+
+/* ---- Toolbar additions ---- */
+#apexpdfToolbar {
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: 6px;
+}
+
+.apexpdfButton::before {
+  mask-repeat: no-repeat;
+}
+
+#apexpdfLibraryButton::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 4h4v16H4zM10 4h4v16h-4zM16.5 4.5l3.8 1-3.6 14.4-3.9-1z'/%3E%3C/svg%3E");
+}
+
+#apexpdfBookmarkButton::before {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 3h12v18l-6-4.5L6 21z'/%3E%3C/svg%3E");
+}
+
+@media (max-width: 900px) {
+  }
+
+/* ---- Dialogs (library, bookmarks, about) ---- */
+.apexpdfDialog {
+  width: min(720px, 94vw);
+  max-height: 86vh;
+  padding: 0;
+  border: 1px solid var(--apexpdf-border);
+  border-radius: 10px;
+  background: var(--apexpdf-surface);
+  color: var(--main-color);
+  font: message-box;
+  overflow: hidden;
+}
+
+.apexpdfDialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.apexpdfDialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+
+.apexpdfDialog header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--toolbar-bg-color);
+  border-bottom: 1px solid var(--apexpdf-border);
+}
+
+.apexpdfDialog h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+  color: var(--apexpdf-accent);
+}
+
+.apexpdfTabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 16px 0;
+}
+
+.apexpdfTabs button {
+  padding: 6px 14px;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--main-color);
+  font: message-box;
+  cursor: pointer;
+}
+
+.apexpdfTabs button[aria-selected="true"] {
+  border-bottom-color: var(--apexpdf-accent);
+  color: var(--apexpdf-accent);
+  font-weight: 700;
+}
+
+.apexpdfStats,
+.apexpdfMeta,
+.apexpdfSmall,
+.apexpdfHint {
+  color: var(--apexpdf-muted);
+  font-size: 12px;
+}
+
+.apexpdfStats {
+  padding: 8px 16px;
+}
+
+.apexpdfBody {
+  flex: 1;
+  padding: 4px 16px 12px;
+  overflow-y: auto;
+}
+
+.apexpdfDialog footer {
+  padding: 8px 16px;
+  border-top: 1px solid var(--apexpdf-border);
+}
+
+.apexpdfSearch,
+.apexpdfNote {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  border: 1px solid var(--apexpdf-border);
+  border-radius: 6px;
+  background: var(--field-bg-color);
+  color: var(--main-color);
+  font: message-box;
+}
+
+.apexpdfList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.apexpdfItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--apexpdf-border);
+  border-radius: 8px;
+}
+
+.apexpdfItem.current {
+  border-color: var(--apexpdf-accent);
+}
+
+.apexpdfInfo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.apexpdfInfo strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apexpdfProgress {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--apexpdf-border);
+  overflow: hidden;
+}
+
+.apexpdfProgress > div {
+  height: 100%;
+  background: var(--apexpdf-accent);
+}
+
+.apexpdfTags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.apexpdfChip {
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--apexpdf-border);
+  font-size: 12px;
+}
+
+.apexpdfActions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.apexpdfStar {
+  background: none;
+  border: none;
+  color: #d97706;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.apexpdfPrimary,
+.apexpdfSecondary,
+.apexpdfClose {
+  padding: 6px 12px;
+  border-radius: 6px;
+  font: message-box;
+  cursor: pointer;
+}
+
+.apexpdfPrimary {
+  border: 1px solid var(--apexpdf-accent);
+  background: var(--apexpdf-accent);
+  color: var(--apexpdf-accent-text);
+}
+
+.apexpdfSecondary,
+.apexpdfClose {
+  border: 1px solid var(--apexpdf-border);
+  background: none;
+  color: var(--main-color);
+}
+
+.apexpdfLink {
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--apexpdf-accent);
+  font: message-box;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.apexpdfForm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+.apexpdfEmpty {
+  padding: 24px 8px;
+  color: var(--apexpdf-muted);
+  text-align: center;
+}
+

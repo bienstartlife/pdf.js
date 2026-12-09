@@ -1561,6 +1561,11 @@ function buildGeneric(defines, dir) {
       .pipe(postcss([discardCommentsCSS(), autoprefixer(AUTOPREFIXER_CONFIG)]))
       .pipe(gulp.dest(dir + "web")),
 
+    // ApexPDF Reader: copy the new module stylesheet to the build.
+    gulp
+      .src("web/apexpdf/*.css", { encoding: false })
+      .pipe(gulp.dest(dir + "web/apexpdf")),
+
     gulp
       .src("web/compressed.tracemonkey-pldi-09.pdf", { encoding: false })
       .pipe(gulp.dest(dir + "web")),

@@ -14,6 +14,9 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 
+MODIFIED by the ApexPDF Reader authors (2026): face lock, gestures, bookmarks
+and reading statistics. See CHANGELOG.md and NOTICE.
+
 Adobe CMap resources are covered by their own copyright but the same license:
 
     Copyright 1990-2015 Adobe Systems Incorporated.
@@ -85,6 +88,7 @@ See https://github.com/adobe-type-tools/cmap-resources
     <!--<link rel="localization" href="toolkit/pdfviewer/viewer.ftl"/>-->
     <!--#else-->
     <link rel="stylesheet" href="viewer.css" />
+    <link rel="stylesheet" href="apexpdf/apexpdf.css" />
     <!--#endif-->
 
     <!--#if MOZCENTRAL-->
@@ -411,6 +415,15 @@ See https://github.com/adobe-type-tools/cmap-resources
                     />
                   </span>
                   <span id="numPages" class="toolbarLabel"></span>
+                </div>
+                <!-- ApexPDF Reader: bookmarks and reading progress -->
+                <div id="apexpdfToolbar" class="toolbarHorizontalGroup">
+                  <button id="apexpdfBookmarkButton" class="toolbarButton apexpdfButton" type="button" tabindex="0" title="Marcadores" aria-haspopup="dialog">
+                    <span>Marcadores</span>
+                  </button>
+                  <button id="apexpdfProgressButton" class="toolbarButton apexpdfButton" type="button" tabindex="0" title="Progreso de lectura" aria-haspopup="dialog">
+                    <span>Progreso</span>
+                  </button>
                 </div>
               </div>
               <div id="toolbarViewerMiddle" class="toolbarHorizontalGroup">

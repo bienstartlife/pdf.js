@@ -1,0 +1,18 @@
+ApexPDF Reader
+Copyright 2026 ApexPDF Reader authors (modifications)
+
+This product is a modified version of PDF.js.
+Original work: Copyright Mozilla Foundation and PDF.js contributors.
+Source: https://github.com/mozilla/pdf.js
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Modifications by the ApexPDF Reader authors are listed in CHANGELOG.md.
+Modified files carry a "MODIFIED by the ApexPDF Reader authors" notice.
+
+Third-party components bundled in this repository keep their own licenses:
+- external/ (qcms, brotli, quickjs, openjpeg, jbig2, bcmaps, iccs, hellbox):
+  see the license file inside each folder.
+- web/face-api.js and web/models/ (@vladmandic/face-api): TO BE VERIFIED by the
+  team; add the license text of the library and of its models here.
+- MediaPipe Hands and Transformers.js (with its embedding model) are loaded
+  from a CDN at runtime: TO BE VERIFIED; list their licenses here.
