@@ -2,6 +2,8 @@
   "use strict";
 
   // ===== CONFIGURACION (todo ajustable) =====
+  // Estos valores se pueden cambiar en vivo desde el panel "Gestos" (gesture-settings.js).
+  // Lo que el usuario guarda en el panel se conserva en localStorage y se aplica al iniciar.
   const DEFAULTS = {
     // Sensibilidades generales (1.0 = normal, 0.5 = menos sensible, 2.0 = mas)
     swipeSensitivity: 1.0,
@@ -13,10 +15,15 @@
     minStableFrames: 6,        // frames con mano antes de reconocer algo
     handLostMs: 400,           // sin mano este tiempo => reinicia
 
-    // Mano completa (se usa para el zoom)
+    // Mano completa (la usa el ZOOM; no se modifica)
     minFingersForHand: 3,      // dedos extendidos para contar como mano abierta
 
-    // Desplazamiento horizontal con DOS DEDOS (indice + medio)
+    // Deteccion de dedos
+    fingerExtendRatio: 1.1,    // menor = cuenta un dedo como extendido con mas facilidad
+
+    // Cambio de pagina (deslizamiento horizontal)
+    swipeFingers: 2,           // 1 a 4: indice, medio, anular, menique (en ese orden)
+    swipeFingersMode: "min",   // "min" = al menos esos dedos; "exact" = exactamente esos
     swipeDistance: 0.20,       // fraccion del ancho del cuadro
     swipeWindowMs: 450,
     swipeMinSpeed: 0.45,       // ancho/seg
@@ -38,11 +45,37 @@
     baselineRate: 0.02
   };
 
+  // ===== Persistencia de la configuracion del usuario =====
+  const STORE_KEY = "apexpdf.gestureConfig";
+  const instances = []; // motores creados (el panel los ajusta en vivo)
+
+  function loadSaved() {
+    try {
+      const raw = global.localStorage && global.localStorage.getItem(STORE_KEY);
+      const obj = raw ? JSON.parse(raw) : {};
+      const clean = {};
+      if (obj && typeof obj === "object") {
+        Object.keys(obj).forEach((k) => {
+          if (Object.prototype.hasOwnProperty.call(DEFAULTS, k)) clean[k] = obj[k];
+        });
+      }
+      return clean;
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveConfig(obj) {
+    try {
+      if (global.localStorage) global.localStorage.setItem(STORE_KEY, JSON.stringify(obj));
+    } catch (e) { /* sin almacenamiento: se aplica solo en esta sesion */ }
+  }
+
   function dist(a, b, asp) {
     return Math.hypot((a.x - b.x) * asp, a.y - b.y);
   }
 
-  function readFeatures(lm, asp) {
+  function readFeatures(lm, asp, cfg) {
     let cx = 0, cy = 0;
     [0, 5, 9, 13, 17].forEach((i) => { cx += lm[i].x; cy += lm[i].y; });
     cx /= 5; cy /= 5;                       // centro de la palma
@@ -53,20 +86,26 @@
     let fingers = 0;                        // dedos extendidos (sin pulgar)
     const ext = [];                         // indice, medio, anular, menique
     [[8, 6], [12, 10], [16, 14], [20, 18]].forEach(([tip, pip]) => {
-      const up = dist(lm[tip], lm[0], asp) > dist(lm[pip], lm[0], asp) * 1.1;
+      const up = dist(lm[tip], lm[0], asp) > dist(lm[pip], lm[0], asp) * cfg.fingerExtendRatio;
       ext.push(up);
       if (up) fingers++;
     });
 
-    // Gesto de dos dedos: indice y medio arriba, anular y menique cerrados
-    const twoFingers = ext[0] && ext[1] && !ext[2] && !ext[3];
+    // Pose para cambiar de pagina: los primeros N dedos extendidos
+    const n = Math.max(1, Math.min(4, Math.round(cfg.swipeFingers) || 2));
+    let swipePose = true;
+    for (let i = 0; i < n; i++) if (!ext[i]) swipePose = false;
+    if (swipePose && cfg.swipeFingersMode === "exact") {
+      for (let i = n; i < 4; i++) if (ext[i]) swipePose = false;
+    }
 
     const spread = width > 0 ? dist(lm[8], lm[20], asp) / width : 0;
-    return { cx, cy, size, fingers, spread, twoFingers };
+    return { cx, cy, size, fingers, ext, swipePose, spread };
   }
 
   function create(userConfig) {
-    const cfg = Object.assign({}, DEFAULTS, userConfig || {});
+    // Lo guardado por el usuario en el panel va al final, para que prevalezca.
+    const cfg = Object.assign({}, DEFAULTS, userConfig || {}, loadSaved());
 
     let st = null;
     let dbg = {};
@@ -100,7 +139,7 @@
       }
       st.lastSeen = now;
 
-      const f = readFeatures(lm, asp);
+      const f = readFeatures(lm, asp, cfg);
       const x = cfg.invertX ? f.cx : 1 - f.cx; // espejo: mover a TU derecha => x sube
 
       if (!st.sm) {
@@ -141,26 +180,16 @@
         }
       }
 
-      // ---------- 1) Desplazamiento horizontal con DOS DEDOS (prioridad) ----------
-      // dos dedos a tu derecha => "next"; dos dedos a tu izquierda => "prev"
+      // ---------- 1) Cambio de pagina: deslizamiento horizontal (prioridad) ----------
+      // mano a tu derecha => "next"; mano a tu izquierda => "prev"
       const first = st.hist[0];
       const dt = (now - first.t) / 1000;
-      if (f.twoFingers && (!global.__lt || now - global.__lt > 100)) {
-  global.__lt = now;
-  console.log("2D", {
-    dx: +(s.x - first.x).toFixed(3),
-    need: cfg.swipeDistance / cfg.swipeSensitivity,
-    vel: +(Math.abs(s.x - first.x) / dt).toFixed(2),
-    dy: +(s.y - first.y).toFixed(3),
-    cooldownOk: now - st.lastSwipe >= cfg.swipeCooldownMs,
-    mode: st.mode
-  });
-}
-      if (f.twoFingers && dt >= 0.12 && st.mode !== "zoomOut" &&
+      const dxAll = s.x - first.x;
+      const need = cfg.swipeDistance / cfg.swipeSensitivity;
+      if (f.swipePose && dt >= 0.12 && st.mode !== "zoomOut" &&
           now - st.lastSwipe >= cfg.swipeCooldownMs) {
-        const dx = s.x - first.x;
+        const dx = dxAll;
         const dy = s.y - first.y;
-        const need = cfg.swipeDistance / cfg.swipeSensitivity;
         const minSpeed = cfg.swipeMinSpeed / cfg.swipeSensitivity;
         if (
           Math.abs(dx) >= need &&
@@ -175,7 +204,7 @@
           st.spreadOpen = false;
           st.openSince = 0;
           st.approachSince = 0;
-          dbg = { fingers: f.fingers, twoFingers: f.twoFingers, spread: s.spread, ratio, dx };
+          dbg = { fingers: f.fingers, ext: f.ext, swipePose: f.swipePose, dx, need, spread: s.spread, ratio, mode: st.mode };
           return events;
         }
       }
@@ -240,12 +269,40 @@
         }
       }
 
-      dbg = { fingers: f.fingers, twoFingers: f.twoFingers, spread: s.spread, ratio, motion, mode: st.mode };
+      dbg = {
+        fingers: f.fingers, ext: f.ext, swipePose: f.swipePose,
+        dx: dxAll, need, spread: s.spread, ratio, motion, mode: st.mode
+      };
       return events;
     }
 
-    return { process, reset, config: cfg, getDebug: () => dbg };
+    const api = { process, reset, config: cfg, getDebug: () => dbg };
+    instances.push(api);
+    return api;
   }
 
-  global.HandGestureEngine = { create, DEFAULTS };
+  // ===== API para el panel de ajustes =====
+  function applyConfig(partial) {
+    const saved = loadSaved();
+    Object.keys(partial || {}).forEach((k) => {
+      if (Object.prototype.hasOwnProperty.call(DEFAULTS, k)) {
+        saved[k] = partial[k];
+        instances.forEach((i) => { i.config[k] = partial[k]; });
+      }
+    });
+    saveConfig(saved);
+    return saved;
+  }
+
+  function resetConfig() {
+    try { if (global.localStorage) global.localStorage.removeItem(STORE_KEY); } catch (e) { /* nada */ }
+    instances.forEach((i) => Object.assign(i.config, DEFAULTS));
+  }
+
+  function getConfig() {
+    if (instances.length) return Object.assign({}, instances[instances.length - 1].config);
+    return Object.assign({}, DEFAULTS, loadSaved());
+  }
+
+  global.HandGestureEngine = { create, DEFAULTS, instances, applyConfig, resetConfig, getConfig };
 })(window);
