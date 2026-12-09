@@ -31,6 +31,11 @@ const TEXTS = Object.freeze({
   title: "Marcadores y progreso",
   bookmarks: "Marcadores",
   progress: "Progreso",
+  tags: "Etiquetas",
+  noTags: "Este documento aún no tiene etiquetas.",
+  noDocumentTags: "Abre un PDF para asignarle etiquetas.",
+  addTag: "Agregar etiqueta",
+  tagPlaceholder: "Escribe una etiqueta (máx. 30 letras)…",
   close: "Cerrar",
   noDocument: "Abre un PDF para crear marcadores.",
   noBookmarks: "Este documento aún no tiene marcadores.",
@@ -198,6 +203,7 @@ function buildDialog() {
       "div",
       { class: "apexpdfTabs", role: "tablist" },
       tabButton("bookmarks", TEXTS.bookmarks),
+      tabButton("tags", TEXTS.tags),
       tabButton("progress", TEXTS.progress)
     ),
     h("div", { class: "apexpdfStats", id: "apexpdfStats" }),
@@ -243,6 +249,8 @@ async function render() {
     `lectura total: ${formatDuration(data.totalSec)} · hoy: ${formatDuration(data.todaySec)}`;
   if (state.tab === "progress") {
     await renderProgress(body);
+  } else if (state.tab === "tags") {
+    await renderTags(body);
   } else {
     await renderBookmarks(body);
   }
@@ -391,6 +399,81 @@ async function renderBookmarks(body) {
         )
   );
   body.replaceChildren(h("div", { class: "apexpdfForm" }, note, add), list);
+}
+
+// ---------------------------------------------------------------- tags --
+async function renderTags(body) {
+  if (!state.fingerprint) {
+    body.replaceChildren(
+      h("p", { class: "apexpdfEmpty" }, TEXTS.noDocumentTags)
+    );
+    return;
+  }
+  const fingerprint = state.fingerprint;
+  const library = await state.db.listLibrary();
+  const current = library.find(doc => doc.fingerprint === fingerprint)?.tags ?? [];
+
+  const save = async names => {
+    await state.db.setDocumentTags(fingerprint, names);
+    render();
+  };
+  const input = h("input", {
+    type: "text",
+    class: "apexpdfSearch",
+    maxlength: 30,
+    placeholder: TEXTS.tagPlaceholder,
+    "aria-label": TEXTS.tagPlaceholder,
+    onkeydown: evt => {
+      // Keep the viewer from using the typed keys as shortcuts.
+      evt.stopPropagation();
+      if (evt.key === "Enter") {
+        evt.preventDefault();
+        addTag();
+      }
+    },
+  });
+  const addTag = () => {
+    const name = input.value.trim();
+    if (name) {
+      save([...current, name]);
+    }
+  };
+  const add = h(
+    "button",
+    { type: "button", class: "apexpdfPrimary", onclick: addTag },
+    TEXTS.addTag
+  );
+  const list = h(
+    "ul",
+    { class: "apexpdfList" },
+    current.length === 0
+      ? h("li", { class: "apexpdfEmpty" }, TEXTS.noTags)
+      : current.map(name =>
+          h(
+            "li",
+            { class: "apexpdfItem" },
+            h(
+              "div",
+              { class: "apexpdfInfo" },
+              h("span", { class: "apexpdfChip" }, name)
+            ),
+            h(
+              "div",
+              { class: "apexpdfActions" },
+              h(
+                "button",
+                {
+                  type: "button",
+                  class: "apexpdfSecondary",
+                  onclick: () => save(current.filter(tag => tag !== name)),
+                },
+                TEXTS.delete
+              )
+            )
+          )
+        )
+  );
+  body.replaceChildren(h("div", { class: "apexpdfForm" }, input, add), list);
 }
 
 // ---------------------------------------------------------------- init --
