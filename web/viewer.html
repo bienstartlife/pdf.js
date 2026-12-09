@@ -1354,22 +1354,39 @@ See https://github.com/adobe-type-tools/cmap-resources
     <div id="printContainer"></div>
     <script src="face-api.js"></script>
     <script src="face-lock.js"></script>
-
+<script src="../gesture-control/gesture-engine.js"></script>
 <script src="../gesture-control/gesture-viewer.js"></script>
 <script>
   (function () {
     const overlay = document.getElementById("faceLockOverlay");
+    // Limites y paso del zoom (editables)
+    const ZOOM_MIN = 0.5;
+    const ZOOM_MAX = 4.0;
+    const ZOOM_STEP = 0.04; // 4% por paso
+
+    function byId(id) {
+      return document.getElementById(id);
+    }
 
     function bloqueado() {
       return !!overlay && !overlay.classList.contains("hidden");
     }
 
     function sincronizar() {
+      if (!window.gestureController) return;
       if (bloqueado()) {
-        window.gestureController.stop();
+        if (typeof window.gestureController.stop === "function") {
+          window.gestureController.stop();
+        }
       } else {
         setTimeout(() => {
-          if (!bloqueado()) window.gestureController.start();
+          if (
+            !bloqueado() &&
+            window.gestureController &&
+            typeof window.gestureController.start === "function"
+          ) {
+            window.gestureController.start();
+          }
         }, 500);
       }
     }
@@ -1377,20 +1394,57 @@ See https://github.com/adobe-type-tools/cmap-resources
     if (overlay) {
       new MutationObserver(sincronizar).observe(overlay, {
         attributes: true,
-        attributeFilter: ["class"],
+        attributeFilter: ["class"]
       });
     }
     sincronizar();
 
-   
-   window.addEventListener("bienpdf:gesture", (event) => {
-  if (bloqueado()) return;
-  const action = event.detail && event.detail.action;
-  const id = action === "next" ? "next" : action === "prev" ? "previous" : "";
-  const btn = id && document.getElementById(id);
-  if (btn && !btn.disabled) btn.click();
-});
+    let lastButtonZoom = 0;
+
+    function zoomBy(steps) {
+      const app = window.PDFViewerApplication;
+      if (
+        app &&
+        app.pdfViewer &&
+        typeof app.pdfViewer.currentScale === "number"
+      ) {
+        const cur = app.pdfViewer.currentScale;
+        const next = Math.min(
+          ZOOM_MAX,
+          Math.max(ZOOM_MIN, cur * Math.pow(1 + ZOOM_STEP, steps))
+        );
+        if (Math.abs(next - cur) > 0.001) {
+          app.pdfViewer.currentScale = next;
+        }
+        return;
+      }
+
+      // Plan B: botones del visor
+      const now = Date.now();
+      if (now - lastButtonZoom < 350) return;
+      const btn =
+        steps > 0
+          ? byId("zoomInButton") || byId("zoomIn")
+          : byId("zoomOutButton") || byId("zoomOut");
+      if (btn && !btn.disabled) {
+        btn.click();
+        lastButtonZoom = now;
+      }
+    }
+
+    window.addEventListener("bienpdf:gesture", (event) => {
+      if (bloqueado()) return;
+      const d = event.detail || {};
+      if (d.action === "next" || d.action === "prev") {
+        const btn = byId(d.action === "next" ? "next" : "previous");
+        if (btn && !btn.disabled) btn.click();
+      } else if (d.action === "zoomIn") {
+        zoomBy(d.amount || 1);
+      } else if (d.action === "zoomOut") {
+        zoomBy(-(d.amount || 1));
+      }
+    });
   })();
 </script>
- </body>
+</body>
 </html>
