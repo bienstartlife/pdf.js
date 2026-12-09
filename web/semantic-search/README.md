@@ -1,6 +1,6 @@
-# Búsqueda semántica para BienPDF Reader
+# Búsqueda semántica para ApexPDF Reader
 
-Módulo de BienPDF Reader (fork de Mozilla PDF.js) que permite buscar dentro de un PDF por **significado** y no solo por palabras exactas. Por ejemplo, la frase "animal peligroso que vive en el bosque" encuentra el fragmento donde aparece el lobo, aunque ese texto no contenga esas palabras.
+Módulo de ApexPDF Reader (fork de Mozilla PDF.js) que permite buscar dentro de un PDF por **significado** y no solo por palabras exactas. Por ejemplo, la frase "animal peligroso que vive en el bosque" encuentra el fragmento donde aparece el lobo, aunque ese texto no contenga esas palabras.
 
 Autor del módulo: Jhon Jairo Sandoval Leon.
 
@@ -58,4 +58,4 @@ Cambio mínimo en el código original: una línea en `web/viewer.html` que carga
 
 ## Licencia
 
-Este módulo forma parte de BienPDF Reader y se distribuye bajo la licencia Apache 2.0, igual que PDF.js.
+Este módulo forma parte de ApexPDF Reader y se distribuye bajo la licencia Apache 2.0, igual que PDF.js.
