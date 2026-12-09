@@ -145,6 +145,17 @@
       // dos dedos a tu derecha => "next"; dos dedos a tu izquierda => "prev"
       const first = st.hist[0];
       const dt = (now - first.t) / 1000;
+      if (f.twoFingers && (!global.__lt || now - global.__lt > 100)) {
+  global.__lt = now;
+  console.log("2D", {
+    dx: +(s.x - first.x).toFixed(3),
+    need: cfg.swipeDistance / cfg.swipeSensitivity,
+    vel: +(Math.abs(s.x - first.x) / dt).toFixed(2),
+    dy: +(s.y - first.y).toFixed(3),
+    cooldownOk: now - st.lastSwipe >= cfg.swipeCooldownMs,
+    mode: st.mode
+  });
+}
       if (f.twoFingers && dt >= 0.12 && st.mode !== "zoomOut" &&
           now - st.lastSwipe >= cfg.swipeCooldownMs) {
         const dx = s.x - first.x;
