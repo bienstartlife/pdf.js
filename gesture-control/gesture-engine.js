@@ -109,6 +109,7 @@
 
     let st = null;
     let dbg = {};
+    let view = null; // ultima mano vista (para el visor del panel)
 
     function reset() {
       st = {
@@ -140,6 +141,11 @@
       st.lastSeen = now;
 
       const f = readFeatures(lm, asp, cfg);
+      view = {
+        lm: lm.map((p) => ({ x: p.x, y: p.y })),
+        ext: f.ext, swipePose: f.swipePose, fingers: f.fingers,
+        asp, wall: Date.now()
+      };
       const x = cfg.invertX ? f.cx : 1 - f.cx; // espejo: mover a TU derecha => x sube
 
       if (!st.sm) {
@@ -276,7 +282,12 @@
       return events;
     }
 
-    const api = { process, reset, config: cfg, getDebug: () => dbg };
+    // Devuelve la ultima mano vista, o null si hace mas de 0,5 s que no se ve ninguna.
+    function getView() {
+      return view && Date.now() - view.wall < 500 ? view : null;
+    }
+
+    const api = { process, reset, config: cfg, getDebug: () => dbg, getView };
     instances.push(api);
     return api;
   }
